@@ -18,7 +18,7 @@ npm install --legacy-peer-deps
 npm run dev
 ```
 
-Open http://localhost:64053/register to create an account, or http://localhost:64053/login to sign in. The API listens at http://localhost:5201. No seeded credentials are required. Development automatically creates the database and persists generated signing/database keys under the server's ignored `.local` directory. Retain that directory to preserve access to the development database and tokens.
+Open http://localhost:3000/register to create an account, or http://localhost:3000/login to sign in. The API listens at http://localhost:5201. No seeded credentials are required. Development automatically creates the database and persists generated signing/database keys under the server's ignored `.local` directory. Retain that directory to preserve access to the development database and tokens.
 
 ## Authentication
 
