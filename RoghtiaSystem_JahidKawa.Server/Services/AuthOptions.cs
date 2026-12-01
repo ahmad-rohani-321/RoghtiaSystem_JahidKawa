@@ -145,7 +145,10 @@ namespace RoghtiaSystem_JahidKawa.Server.Services
             }
             catch (CryptographicException exception)
             {
-                throw new InvalidOperationException("Development secrets could not be decrypted or protected. On Windows, run the server using the same Windows account and user profile that created .local/auth-secrets.dat and .local/keys. If those files were moved, restore their matching backup, or configure Auth:SigningKey and ConnectionStrings:MainDatabase with the original database password. Do not delete .local or the database; no replacement secrets were generated.", exception);
+                var message = File.Exists(path)
+                    ? "The server could not decrypt .local/auth-secrets.machine.dat using .local/machine-keys. On Windows, use the installation that created the machine keys and restore the matching files if necessary. On this computer, you can also configure Auth:SigningKey and ConnectionStrings:MainDatabase with the original database password. To start with an empty development database instead, run `dotnet run -- --reset-development-data` to archive the current files first."
+                    : "The server could not protect new development secrets. Check that the process can write to .local/machine-keys and that Windows Data Protection is available, or configure Auth:SigningKey and ConnectionStrings:MainDatabase.";
+                throw new InvalidOperationException(message, exception);
             }
             catch (JsonException exception)
             {

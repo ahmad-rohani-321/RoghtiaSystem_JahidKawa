@@ -13,6 +13,8 @@ const loaded = ref(false)
 const pending = ref(false)
 const resetOpen = ref(false)
 const pinOpen = ref(false)
+const backupPending = ref(false)
+const backupFile = ref<File | null>(null)
 const serviceMessage = ref('')
 const revision = ref(0)
 const fields = [
@@ -149,6 +151,35 @@ function confirmReset() {
   resetOpen.value = true
 }
 
+async function downloadBackup() {
+  if (backupPending.value) return
+  backupPending.value = true
+  try {
+    const blob = await $fetch<Blob>('/api/data-backup/export', { method: 'POST', headers: { 'x-roghtia-request': '1' }, responseType: 'blob', retry: 0 })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `E-Roghtia-backup-${new Date().toISOString().slice(0, 10)}.xlsx`
+    link.click()
+    URL.revokeObjectURL(url)
+    toast.add({ title: 'Backup downloaded', description: 'Your clinical data was saved as an Excel workbook.', color: 'success' })
+  } catch (error) { await showError(error, 'Unable to create backup') }
+  finally { backupPending.value = false }
+}
+
+async function restoreBackup() {
+  if (backupPending.value || !backupFile.value) return
+  backupPending.value = true
+  try {
+    const body = new FormData()
+    body.set('file', backupFile.value)
+    await $fetch('/api/data-backup/restore', { method: 'POST', headers: { 'x-roghtia-request': '1' }, body, retry: 0 })
+    backupFile.value = null
+    toast.add({ title: 'Backup restored', description: 'The backup data is now available in your account.', color: 'success' })
+    await loadInformation()
+  } catch (error) { await showError(error, 'Unable to restore backup') }
+  finally { backupPending.value = false }
+}
 if (profile.information.value) {
   populate(profile.information.value)
   loaded.value = true
@@ -226,6 +257,20 @@ onMounted(loadInformation)
       </header>
       <div class="pin-settings-action"><UButton type="button" size="lg" icon="i-lucide-shield-check" @click="pinOpen = true">Set or change PIN</UButton></div>
     </section>
+    <section class="panel backup-settings" aria-labelledby="backup-settings-title">
+      <header class="settings-section-heading">
+        <span class="settings-section-icon" aria-hidden="true"><UIcon name="i-lucide-database-backup" /></span>
+        <div><h2 id="backup-settings-title">Data backup and restore</h2><p>Download all clinical data as an encrypted Excel backup. Users and passwords are never included. Upload a backup to add it to this account.</p></div>
+      </header>
+      <div class="backup-settings-content">
+        <UButton type="button" size="lg" icon="i-lucide-download" :loading="backupPending" @click="downloadBackup">Download Excel backup</UButton>
+        <div class="backup-restore">
+          <label for="backup-file">Restore from Excel backup</label>
+          <div class="backup-restore-controls"><input id="backup-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :disabled="backupPending" @change="event => backupFile = (event.target as HTMLInputElement).files?.[0] || null"><UButton type="button" color="neutral" variant="outline" icon="i-lucide-upload" :disabled="!backupFile || backupPending" :loading="backupPending" @click="restoreBackup">Restore data</UButton></div>
+          <p>Backups are encrypted automatically. Existing matching records are updated and missing records are added. No user accounts are imported.</p>
+        </div>
+      </div>
+    </section>
     <PINCodeModal v-model:open="pinOpen" />
   </section>
 </template>
@@ -234,8 +279,14 @@ onMounted(loadInformation)
 .settings-page { width: 100%; min-width: 0; max-width: 1100px; margin-inline: auto; }
 .settings-page .page-heading p { font-size: 1rem; }
 .doctor-settings { min-width: 0; border-radius: 16px; }
-.pin-settings { min-width: 0; margin-top: 22px; border-radius: 16px; }
+.pin-settings, .backup-settings { min-width: 0; margin-top: 22px; border-radius: 16px; }
 .pin-settings-action { padding: 22px 30px; }
+.backup-settings-content { display: grid; gap: 22px; padding: 22px 30px 28px; }
+.backup-restore { display: grid; gap: 9px; padding-top: 20px; border-top: 1px solid var(--line); }
+.backup-restore > label { font-weight: 650; }
+.backup-restore-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.backup-restore input { min-width: 0; max-width: 100%; }
+.backup-restore p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.65; }
 .settings-section-heading { display: flex; align-items: flex-start; gap: 15px; padding: 26px 30px; border-bottom: 1px solid var(--line); }
 .settings-section-heading > div { min-width: 0; }
 .settings-section-icon { display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 13px; color: var(--teal); background: var(--soft); }
@@ -263,6 +314,7 @@ onMounted(loadInformation)
 .settings-state p { max-width: 520px; margin: 0; font-size: 1rem; line-height: 1.9; }
 @media (max-width: 700px) {
   .pin-settings-action { padding: 20px; }
+  .backup-settings-content { padding: 20px; }
   .settings-section-heading { padding: 22px 20px; }
   .doctor-form { padding: 23px 20px 0; }
   .settings-text-grid, .settings-images-grid { grid-template-columns: minmax(0, 1fr); }
@@ -272,6 +324,7 @@ onMounted(loadInformation)
 }
 @media (max-width: 480px) {
   .pin-settings-action { padding: 18px 16px; }
+  .backup-settings-content { padding: 18px 16px; }
   .settings-section-heading { padding: 20px 16px; gap: 12px; }
   .doctor-form { padding: 22px 16px 0; }
   .settings-actions { margin-inline: -16px; padding: 20px 16px; }
